@@ -23,6 +23,10 @@ Use `node serve.js 8081` to choose another port. Press Ctrl+C in the terminal to
 
 ## Controls
 
+**Person Only** is on by default. Choose a portrait and the studio removes its background before generating particles. For landscapes or other subjects, turn it off beside the image picker. In full screen, **Show original** and **Remove background** switch between the two views. If detection fails, the preview shows the error and you can choose the original.
+
+The bundled Google MediaPipe Selfie Segmenter runs locally in a dedicated worker using WebAssembly and WebGL. Use a current browser with WebGL and worker OffscreenCanvas support. A clear portrait works best. Small, distant or obscured people can be missed, and more than one person may be retained. The worker and current cutout are reused during the session. Only the versioned model/runtime asset is eligible for long-lived HTTP caching. Person Only also works from the offline standalone HTML.
+
 - Move your mouse or drag a finger across the artwork to twist nearby particles clockwise. They leave a small opening around the pointer and drift back as it moves away.
 
 - **Play**, **Pause** and **Replay** control the animation. Drag the timeline for an exact frame.
@@ -46,6 +50,9 @@ The file picker reads the local image into browser memory. A temporary object UR
 | `app.js` | File selection, playback, color controls and export |
 | `particles.js` | Image sampling, motion and particle rendering |
 | `sample.js` | Embedded demo portrait |
+| `person-only.js` | Local segmentation worker, foreground mask and transparent PNG creation |
+| `selfie-assets-v1.js` | Bundled MediaPipe runtime, compressed WebAssembly and Selfie Segmenter model |
+| `THIRD-PARTY.txt` | Model/runtime sources and third-party license |
 | `serve.js` | Optional read-only local network server |
 | `make-standalone.js` | Creates a portable, all-in-one HTML file |
 

@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#f7f7fa">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src data: blob:; connect-src 'none'; object-src 'none'; form-action 'none'; base-uri 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; worker-src blob:; style-src 'self' 'unsafe-inline'; img-src data: blob:; connect-src 'none'; object-src 'none'; form-action 'none'; base-uri 'none'">
   <title>Pointform · Particle Studio</title>
   <link rel="icon" href="data:,">
   <link rel="stylesheet" href="style.css">
@@ -44,13 +44,14 @@
       <section class="preview panel" id="preview-panel" aria-labelledby="preview-heading">
         <div class="preview-header">
           <h2 id="preview-heading"><svg class="icon"><use href="#i-frame"/></svg>Canvas preview</h2>
-          <div class="preview-tools"><span id="sample-badge">Sample</span><button class="view-button" type="button" id="native-fullscreen" hidden>Full screen</button><button class="view-button" type="button" id="fullscreen"><svg class="icon"><use href="#i-expand"/></svg><span>Full screen</span></button></div>
+          <div class="preview-tools"><span id="sample-badge">Sample</span><button class="view-button" type="button" id="change-background" hidden>Remove background</button><button class="view-button" type="button" id="native-fullscreen" hidden>Full screen</button><button class="view-button" type="button" id="fullscreen"><svg class="icon"><use href="#i-expand"/></svg><span>Full screen</span></button></div>
         </div>
         <div class="viewport">
           <div class="fireworks" id="fireworks" aria-hidden="true"></div>
           <canvas id="stage" aria-label="Animated particle rendering of the selected image">This browser needs canvas support to draw the particles.</canvas>
           <i class="register tl"></i><i class="register tr"></i><i class="register bl"></i><i class="register br"></i>
           <span class="stage-readout" id="particle-count"></span>
+          <p id="cutout-feedback" hidden></p>
         </div>
         <div class="transport">
           <button type="button" class="play-button" id="play" title="Play animation" aria-label="Play animation" disabled><svg class="icon"><use href="#i-play"/></svg></button>
@@ -68,6 +69,7 @@
           <span class="formats">JPG, PNG, WebP</span>
           <input id="image-input" type="file" accept="image/*" aria-label="Choose an image">
         </label>
+        <label class="person-option" for="person-only">Person Only<input id="person-only" type="checkbox" role="switch" checked></label>
         <div class="source-file"><img id="source-thumb" alt="" width="38" height="38"><div><strong id="source-name">Plaster study</strong><span id="source-detail">Sample image</span></div><svg id="source-check" class="icon"><use href="#i-check"/></svg></div>
         <p id="source-status" class="status" role="status" aria-live="polite"></p>
       </section>
@@ -78,6 +80,7 @@
           <button type="button" data-palette="violet" aria-label="Violet" aria-pressed="true" title="Violet"><i></i></button>
           <button type="button" data-palette="ice" aria-label="Ice" aria-pressed="false" title="Ice"><i></i></button>
           <button type="button" data-palette="amber" aria-label="Amber" aria-pressed="false" title="Amber"><i></i></button>
+          <button type="button" data-palette="white" aria-label="White" aria-pressed="false" title="White"><i></i></button>
           <button type="button" data-palette="original" aria-label="Original image colors" aria-pressed="false" title="Original image colors"><i></i></button>
         </div>
         <div class="setting-row speed-label" id="speed-label">Playback speed</div>
@@ -107,6 +110,7 @@
   </dialog>
   <script src="particles.js"></script>
   <script src="sample.js"></script>
+  <script src="person-only.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

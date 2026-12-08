@@ -4,10 +4,12 @@
 
   const TAU = 2 * Math.PI;
   const LARGE_GRAIN_SCALE = 1.22;
+  const POINT_SPACING = 3;
   const ramps = {
     violet: [[32, 28, 73], [120, 104, 195], [225, 205, 250]],
     ice: [[37, 94, 134], [96, 197, 237], [226, 255, 255]],
     amber: [[122, 57, 37], [230, 154, 84], [255, 241, 193]],
+    white: [[28, 28, 28], [184, 184, 184], [255, 255, 255]],
   };
 
   function clamp(value, low = 0, high = 1) {
@@ -50,12 +52,14 @@
     const sourceHeight = source.naturalHeight || source.videoHeight || source.height;
     if (!(sourceWidth > 0 && sourceHeight > 0)) throw new Error('The image has no readable pixels.');
     const aspect = sourceWidth / sourceHeight;
-    const cols = Math.max(1, Math.min(1800, Math.round(Math.sqrt(budget * aspect))));
-    const rows = Math.max(1, Math.min(1800, Math.round(cols / aspect)));
+    const sampleCols = Math.max(1, Math.min(1800, Math.round(Math.sqrt(budget * aspect))));
+    const sampleRows = Math.max(1, Math.min(1800, Math.round(sampleCols / aspect)));
+    const cols = Math.max(1, Math.round(sampleCols / POINT_SPACING));
+    const rows = Math.max(1, Math.round(sampleRows / POINT_SPACING));
     const sample = document.createElement('canvas');
-    const detailScale = clamp(sourceWidth / cols, 1, 3);
-    const width = sample.width = Math.max(1, Math.round(cols * detailScale));
-    const height = sample.height = Math.max(1, Math.round(rows * detailScale));
+    const detailScale = clamp(sourceWidth / sampleCols, 1, 3);
+    const width = sample.width = Math.max(1, Math.round(sampleCols * detailScale));
+    const height = sample.height = Math.max(1, Math.round(sampleRows * detailScale));
     const ctx = sample.getContext('2d', { willReadFrequently: true });
     ctx.imageSmoothingQuality = 'high';
     ctx.drawImage(source, 0, 0, width, height);
@@ -91,8 +95,9 @@
     const random = randomSequence((sourceWidth * 65537 + sourceHeight) >>> 0);
     for (let y = 0; y < rows; y++) {
       for (let x = 0; x < cols; x++) {
-        const u = (x + 0.2 + random() * 0.6) / cols;
-        const v = (y + 0.2 + random() * 0.6) / rows;
+        // Stagger alternate rows and limit jitter so bright areas retain gaps.
+        const u = (x + (y % 2 ? 0.68 : 0.24) + random() * 0.08) / cols;
+        const v = (y + 0.46 + random() * 0.08) / rows;
         const ix = Math.min(width - 1, Math.floor(u * width));
         const iy = Math.min(height - 1, Math.floor(v * height));
         const p = iy * width + ix;
@@ -256,8 +261,9 @@
       }
       if (!this.stamps) {
         this.detailPixels = null;
-        const cellSize = Math.sqrt(imageWidth * imageHeight / (data.cols * data.rows));
-        const grainRadius = 2.25 * clamp(cellSize * 0.39, 0.41, 1.72);
+        const pitch = Math.min(imageWidth / data.cols, imageHeight / data.rows);
+        const grainRadius = Math.min(2.25 * clamp(pitch / POINT_SPACING * 0.39, 0.41, 1.72),
+          pitch * 0.43 / LARGE_GRAIN_SCALE);
         this.stamps = makeStamps(width, grainRadius);
         this.stampMargin = Math.ceil(grainRadius * LARGE_GRAIN_SCALE + 0.6);
         this.lastProgress = -1;

@@ -4,6 +4,8 @@ const fs = require('node:fs');
 const path = require('node:path');
 const read = (name) => fs.readFileSync(path.join(__dirname, name), 'utf8');
 let html = read('index.html');
+html = html.replace('<script src="person-only.js">', '<script src="selfie-assets-v1.js"></script>\n  <script src="person-only.js">');
+html = html.replace('</body>', () => '<script type="text/plain" id="third-party-notices">\n' + read('THIRD-PARTY.txt') + '\n</script>\n</body>');
 html = html.replace('<link rel="stylesheet" href="style.css">',
   () => '<style>\n' + read('style.css') + '\n</style>');
 html = html.replace(/<script src="([\w.-]+)"><\/script>/g,

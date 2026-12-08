@@ -12,7 +12,7 @@
   const phaseStarts = [0, 0.32, 0.60];
   const duration = 10000;
   const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
-  const palettes = { violet: 'Violet', ice: 'Ice', amber: 'Amber', original: 'Original' };
+  const palettes = { violet: 'Violet', ice: 'Ice', amber: 'Amber', white: 'White', original: 'Original' };
   let renderer;
   let progress = 1;
   let speed = 1;
@@ -21,6 +21,10 @@
   let frame = 0;
   let previousTime = 0;
   let generation = 0;
+  let selection;
+  let displayedSelection;
+  let processing;
+  const personOnly = $('person-only');
   let phase = -1;
   let sourceName = 'Plaster study';
   let presenting = false;
@@ -29,6 +33,22 @@
 
   function status(message) {
     $('source-status').textContent = message;
+  }
+
+  function setCutoutFeedback(message) {
+    const feedback = $('cutout-feedback');
+    feedback.hidden = !message;
+    feedback.textContent = message;
+    for (const control of [play, timeline, $('replay'), $('save-frame'), ...shots]) control.disabled = !!message;
+    if (message) {
+      ready = false;
+      setPlaying(false);
+      stage.getContext('2d').clearRect(0, 0, stage.width, stage.height);
+      for (const shot of shots) {
+        const thumb = shot.querySelector('canvas');
+        thumb.getContext('2d').clearRect(0, 0, thumb.width, thumb.height);
+      }
+    }
   }
 
   function draw() {
@@ -134,45 +154,86 @@
     return thumb.toDataURL('image/png');
   }
 
-  async function selectImage(file) {
+  async function decodeBlob(blob) {
+    const url = URL.createObjectURL(blob);
+    try { return await loadImage(url); } finally { URL.revokeObjectURL(url); }
+  }
+
+  function selectImage(file) {
+    if (file && ((file.type && !file.type.startsWith('image/')) ||
+        file.type === 'image/svg+xml' || /\.svgz?$/i.test(file.name))) {
+      status('Choose a photo or raster image, such as a JPG, PNG or WebP.');
+      return;
+    }
+    selection = { file, original: file ? decodeBlob(file) : loadImage(window.PARTICLE_SAMPLE), cutout: null };
+    return renderSelection(true);
+  }
+
+  async function renderSelection(openPresentation) {
     const request = ++generation;
-    const isSample = file === null;
-    let url;
+    processing?.abort();
+    const controller = processing = new AbortController();
+    const choice = selection;
+    const isSample = !choice.file;
+    const isolate = !isSample && personOnly.checked;
+    let original;
     try {
-      if (file && ((file.type && !file.type.startsWith('image/')) ||
-          file.type === 'image/svg+xml' || /\.svgz?$/i.test(file.name))) {
-        throw new Error('Choose a photo or raster image, such as a JPG, PNG or WebP.');
-      }
       $('source-check').hidden = true;
-      status('Reading image…');
-      url = isSample ? window.PARTICLE_SAMPLE : URL.createObjectURL(file);
-      const image = await loadImage(url);
+      $('source-status').classList.toggle('detecting', isolate && !choice.cutout);
+      status(isolate && !choice.cutout ? 'Detecting person on this device…' : 'Reading image…');
+      original = await choice.original;
       if (request !== generation) return;
+      if (isolate && !choice.cutout) {
+        setCutoutFeedback('Removing the photo background…');
+        const png = await window.PointformPerson.cutoutPNG(original, controller.signal);
+        if (request !== generation) return;
+        choice.cutout = await decodeBlob(png);
+        if (request !== generation) return;
+      }
+      const image = isolate ? choice.cutout : original;
       const thumbnail = makeThumbnail(image);
       const count = renderer.setImage(image);
-      sourceName = isSample ? 'Plaster study' : file.name;
+      displayedSelection = choice;
+      sourceName = isSample ? 'Plaster study' : choice.file.name;
       $('source-thumb').src = thumbnail;
       $('source-name').textContent = sourceName;
       $('source-name').title = sourceName;
-      $('source-detail').textContent = isSample ? 'Sample image' : image.naturalWidth + ' × ' + image.naturalHeight + ' px';
+      $('source-detail').textContent = isSample ? 'Sample image' : (isolate ? 'Person only · ' : '') + image.naturalWidth + ' × ' + image.naturalHeight + ' px';
       $('sample-badge').hidden = !isSample;
       $('particle-count').textContent = count.toLocaleString() + ' particles';
       stage.setAttribute('aria-label', 'Particle animation of ' + sourceName);
+      setCutoutFeedback('');
       ready = true;
-      for (const id of ['play', 'replay', 'timeline', 'save-frame']) $(id).disabled = false;
       progress = isSample || reduceMotion.matches ? 1 : 0;
       updateShots();
-      if (!isSample) enterPresentation(input);
+      if (!isSample && openPresentation) enterPresentation(input);
       setPlaying(!isSample && !reduceMotion.matches);
       status('');
     } catch (error) {
-      if (request === generation) status(error.message || 'The browser could not read that image. Try a smaller JPG or PNG.');
+      if (request === generation) {
+        if (!original) selection = displayedSelection;
+        const message = error.message || 'The browser could not process that image. Try a smaller JPG or PNG.';
+        if (isolate && original) setCutoutFeedback(message);
+        status(message);
+      }
     } finally {
-      if (!isSample && url) URL.revokeObjectURL(url);
-      if (request === generation) $('source-check').hidden = !ready;
+      if (request === generation) {
+        $('source-check').hidden = !ready;
+        $('source-status').classList.remove('detecting');
+        processing = null;
+      }
     }
   }
 
+  personOnly.addEventListener('change', () => {
+    syncBackgroundButton();
+    if (selection?.file) renderSelection(false);
+    else status(personOnly.checked ? 'Choose a photo to isolate the person.' : '');
+  });
+  $('change-background').addEventListener('click', () => {
+    personOnly.checked = !personOnly.checked;
+    personOnly.dispatchEvent(new Event('change'));
+  });
   input.addEventListener('change', () => {
     const file = input.files[0];
     input.value = '';
@@ -280,9 +341,14 @@
     }
     $('fireworks').append(shell);
   }
+  function syncBackgroundButton() {
+    $('change-background').hidden = !presenting || !selection?.file;
+    $('change-background').textContent = personOnly.checked ? 'Show original' : 'Remove background';
+  }
   function setPresentation(value) {
     releasePointer();
     presenting = value;
+    syncBackgroundButton();
     preview.classList.toggle('expanded', value);
     document.body.classList.toggle('preview-open', value);
     document.querySelectorAll('.masthead, .page-heading, .source, .settings, .sequence').forEach(el => { el.inert = value; });
