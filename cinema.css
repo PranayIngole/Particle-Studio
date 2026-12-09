@@ -1,0 +1,38 @@
+.cinema-field {
+  display: grid;
+  gap: 5px;
+  color: #483c56;
+  font-size: .84rem;
+}
+.cinema-field > span { font-weight: 600 }
+.cinema-field input:not([type="file"]), .cinema-field select {
+  width: 100%;
+  min-width: 0;
+  min-height: 40px;
+  padding: 7px 10px;
+  border: 1px solid #c9c2d2;
+  border-radius: 7px;
+  background: #fdfcfe;
+  color: #372d42;
+}
+.cinema-field input[type="color"] {
+  padding: 3px;
+  cursor: pointer;
+}
+.cinema-wish {
+  position: absolute;
+  bottom: max(3%, env(safe-area-inset-bottom));
+  left: 50%;
+  z-index: 2;
+  transform: translateX(-50%);
+  min-height: 42px;
+  padding: 8px 20px;
+  border: 1px solid #f6d8ba;
+  border-radius: 24px;
+  background: #ffe5c6;
+  color: #42273a;
+  font: 600 .88rem system-ui, sans-serif;
+  white-space: nowrap;
+}
+.cinema-wish:focus-visible { outline: 3px solid white; outline-offset: 3px }
+.cinema-wish[hidden] { display: none }

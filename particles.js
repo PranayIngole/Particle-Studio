@@ -5,6 +5,28 @@
   const TAU = 2 * Math.PI;
   const LARGE_GRAIN_SCALE = 1.22;
   const POINT_SPACING = 3;
+  // Overall particle brightness, shared by every mode and saved between visits.
+  // 1 keeps source colors; lower values darken every palette.
+  const BRIGHTNESS_KEY = 'pointform-brightness';
+  const DEFAULT_BRIGHTNESS = 0.85, MIN_BRIGHTNESS = 0.4;
+  const validBrightness = value => Number.isFinite(value) && value >= MIN_BRIGHTNESS && value <= 1;
+  let brightness = DEFAULT_BRIGHTNESS;
+  try {
+    const saved = Number(localStorage.getItem(BRIGHTNESS_KEY));
+    if (localStorage.getItem(BRIGHTNESS_KEY) !== null && validBrightness(saved)) brightness = saved;
+  } catch { /* Storage can be unavailable; the default still applies. */ }
+  const shade = value => Math.round(value * brightness);
+  window.PointformBrightness = {
+    min: MIN_BRIGHTNESS, valid: validBrightness,
+    get: () => brightness,
+    set(value) {
+      value = Math.round(Math.max(MIN_BRIGHTNESS, Math.min(1, Number(value))) * 100) / 100;
+      if (!Number.isFinite(value) || value === brightness) return;
+      brightness = value;
+      try { localStorage.setItem(BRIGHTNESS_KEY, String(value)); } catch { /* Not persisted. */ }
+      document.dispatchEvent(new CustomEvent('pointform:brightness', { detail: value }));
+    }
+  };
   const ramps = {
     violet: [[32, 28, 73], [120, 104, 195], [225, 205, 250]],
     ice: [[37, 94, 134], [96, 197, 237], [226, 255, 255]],
@@ -35,7 +57,7 @@
   function paletteColor(ramp, tone, channel) {
     const scaled = clamp(tone) * 2;
     const segment = Math.min(1, Math.floor(scaled));
-    return Math.round(ramp[segment][channel] + (ramp[segment + 1][channel] - ramp[segment][channel]) * (scaled - segment));
+    return shade(ramp[segment][channel] + (ramp[segment + 1][channel] - ramp[segment][channel]) * (scaled - segment));
   }
 
   function percentile(histogram, fraction, total) {
@@ -150,7 +172,13 @@
     const rgba = ctx.getImageData(0, 0, width, height).data;
     const packed = new Uint32Array(rgba.buffer);
     canvas.width = canvas.height = 1;
-    if (palette === 'original') return packed;
+    if (palette === 'original') {
+      for (let i = 0; i < packed.length; i++) {
+        const p = i * 4;
+        packed[i] = (packed[i] & 0xff000000) | shade(rgba[p]) | shade(rgba[p + 1]) << 8 | shade(rgba[p + 2]) << 16;
+      }
+      return packed;
+    }
     const ramp = ramps[palette];
     const lut = Uint32Array.from({ length: 256 }, (_, i) =>
       paletteColor(ramp, i / 255, 0) | paletteColor(ramp, i / 255, 1) << 8 | paletteColor(ramp, i / 255, 2) << 16);
@@ -190,6 +218,7 @@
   class ParticleRenderer {
     constructor(canvas) {
       this.canvas = canvas;
+      this.brightness = brightness;
       this.ctx = canvas.getContext('2d', { alpha: true });
       if (!this.ctx) throw new Error('Canvas drawing is unavailable in this browser.');
       this.compact = window.matchMedia('(max-width: 700px)').matches;
@@ -217,6 +246,7 @@
     setPalette(name) {
       if (name !== 'original' && !Object.prototype.hasOwnProperty.call(ramps, name)) throw new Error('Unknown particle palette.');
       this.palette = name;
+      this.brightness = brightness;
       this.detailPixels = null;
       this.lastProgress = -1;
       const data = this.data;
@@ -226,9 +256,9 @@
       for (let i = 0; i < data.count; i++) {
         const tone = clamp(0.90 * data.tone[i] + 0.18 * data.grain[i]);
         if (name === 'original') {
-          data.finalRed[i] = data.red[i];
-          data.finalGreen[i] = data.green[i];
-          data.finalBlue[i] = data.blue[i];
+          data.finalRed[i] = shade(data.red[i]);
+          data.finalGreen[i] = shade(data.green[i]);
+          data.finalBlue[i] = shade(data.blue[i]);
         } else {
           data.finalRed[i] = paletteColor(ramp, tone, 0);
           data.finalGreen[i] = paletteColor(ramp, tone, 1);
@@ -237,14 +267,15 @@
       }
     }
 
-    render(progress, framing = 'studio', pointer = null) {
+    render(progress, framing = 'studio', pointer = null, field = null) {
       const data = this.data;
       if (!data) return;
+      if (this.brightness !== brightness) this.setPalette(this.palette);
       const rect = this.canvas.getBoundingClientRect();
       if (rect.width < 1 || rect.height < 1) return;
       const scale = Math.min(window.devicePixelRatio || 1, 3, Math.sqrt((this.compact ? 1200000 : 3000000) / (rect.width * rect.height)));
-      const width = Math.max(1, Math.round(rect.width * scale));
-      const height = Math.max(1, Math.round(rect.height * scale));
+      const width = field ? this.canvas.width : Math.max(1, Math.round(rect.width * scale));
+      const height = field ? this.canvas.height : Math.max(1, Math.round(rect.height * scale));
       let imageWidth = Math.min(width, height * data.aspect);
       if (framing === 'studio') imageWidth = Math.min(width * 0.91, height * 0.89 * data.aspect);
       const imageHeight = imageWidth / data.aspect;
@@ -272,7 +303,7 @@
       const px = pointer ? (pointer.x - rect.left) * width / rect.width : null;
       const py = pointer ? (pointer.y - rect.top) * height / rect.height : null;
       const samePose = t === this.lastProgress || (t >= 0.90 && this.lastProgress >= 0.90);
-      if (samePose && px === this.lastPointerX && py === this.lastPointerY && !this.settling) return false;
+      if (!field && samePose && px === this.lastPointerX && py === this.lastPointerY && !this.settling) return false;
       this.lastPointerX = px;
       this.lastPointerY = py;
       this.lastProgress = t;
@@ -282,7 +313,7 @@
       const swirlRadius = clamp(Math.min(rect.width, rect.height) * 0.21, 36, 96) * scale;
       const approach = 1 - Math.exp(-elapsed / 65);
       const release = 1 - Math.exp(-elapsed / 130);
-      const interact = pointer !== null || this.hasOffsets;
+      const interact = pointer !== null || this.hasOffsets || !!field;
       this.settling = false;
       this.hasOffsets = false;
       const buffer = this.buffer;
@@ -294,12 +325,16 @@
       const cos = Math.cos(rotation);
       const sin = Math.sin(rotation);
       const settled = t >= 0.90;
-      const detailMix = this.clarity * smooth((t - 0.80) / 0.10);
+      const kind = field?.mode;
+      const fx = width * (field?.x ?? .5);
+      const fy = height * (field?.y ?? .5);
+      const detailMix = this.clarity * smooth((t - 0.80) / 0.10) * (kind === 'heart' ? 0.12 : 1);
       if (detailMix && !this.detailPixels) {
         this.detailPixels = makeDetailTexture(data, width, height, imageWidth, imageHeight, this.palette);
       }
 
-      for (let i = 0; i < data.count; i++) {
+      const stride = field ? Math.max(1, Math.round(1 / clamp(field.quality ?? 1, .25, 1))) : 1;
+      for (let i = 0; i < data.count; i += stride) {
         const homeX = cx + data.x[i] * imageWidth;
         const homeY = cy + data.y[i] * imageHeight;
         let x = homeX;
@@ -343,7 +378,36 @@
         if (interact) {
           let targetX = 0;
           let targetY = 0;
-          if (pointer) {
+          if (kind === 'scatter' || kind === 'explode') {
+            const spread = kind === 'explode' ? 0.72 : 0.49;
+            targetX = cx + data.sx[i] * width * spread - x;
+            targetY = cy + data.sy[i] * height * spread - y;
+            if (kind === 'explode') {
+              targetX += (x - fx) * .26;
+              targetY += (y - fy) * .26;
+            }
+          } else if (kind === 'heart') {
+            if (!data.heartX) {
+              data.heartX = new Float32Array(data.count);
+              data.heartY = new Float32Array(data.count);
+              for (let j = 0; j < data.count; j++) {
+                const a = data.lift[j] * TAU;
+                const shell = .2 + .8 * Math.sqrt(data.grain[j]);
+                data.heartX[j] = shell * Math.sin(a) ** 3;
+                data.heartY[j] = -shell * (13 * Math.cos(a) - 5 * Math.cos(2*a) - 2 * Math.cos(3*a) - Math.cos(4*a)) / 16;
+              }
+            }
+            targetX = cx + radius * data.heartX[i] - x;
+            targetY = cy + radius * data.heartY[i] - y;
+            red = 255; green = 115 + (100 * data.grain[i] | 0); blue = 210;
+          } else if (kind === 'compress' || kind === 'pinch') {
+            const pull = kind === 'compress' ? .70 : .87 - .32 * data.grain[i];
+            targetX = (fx - x) * pull;
+            targetY = (fy - y) * pull;
+          } else if (kind === 'follow') {
+            targetX = (fx - cx) * .85;
+            targetY = (fy - cy) * .85;
+          } else if (pointer) {
             const dx = x - px;
             const dy = y - py;
             const squared = dx * dx + dy * dy;
@@ -361,12 +425,12 @@
             }
           }
           const twisting = targetX !== 0 || targetY !== 0;
-          const ease = twisting ? approach : release;
+          const ease = field?.instant ? 1 : twisting ? approach : release;
           const dx = targetX - this.offsetX[i];
           const dy = targetY - this.offsetY[i];
           if (Math.abs(dx) + Math.abs(dy) > 0.15) {
             // Bend the approach into an arc and ease directly home on release.
-            const bend = twisting ? 0.45 : 0;
+            const bend = twisting && !field ? 0.45 : 0;
             this.offsetX[i] += (dx + bend * dy) * ease;
             this.offsetY[i] += (dy - bend * dx) * ease;
             this.settling = true;
@@ -430,5 +494,6 @@
     }
   }
 
+  ParticleRenderer.sampleImage = sampleImage;
   window.ParticleRenderer = ParticleRenderer;
 })();

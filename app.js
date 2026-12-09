@@ -23,6 +23,8 @@
   let generation = 0;
   let selection;
   let displayedSelection;
+  let shownImage;
+  let active = true;
   let processing;
   const personOnly = $('person-only');
   let phase = -1;
@@ -52,7 +54,7 @@
   }
 
   function draw() {
-    if (!ready) return;
+    if (!ready || !active) return;
     if (renderer.render(progress, presenting ? 'fit' : 'studio', pointer)) scheduleFrame();
     timeline.value = Math.round(progress * 1000);
     timeline.style.setProperty('--progress', (progress * 100) + '%');
@@ -67,7 +69,7 @@
   }
 
   function setPlaying(value) {
-    playing = ready && value;
+    playing = active && ready && value;
     const label = playing ? 'Pause animation' : 'Play animation';
     play.title = label;
     play.setAttribute('aria-label', label);
@@ -79,7 +81,7 @@
   }
 
   function scheduleFrame() {
-    if (!frame && ready && !document.hidden) frame = requestAnimationFrame(tick);
+    if (!frame && active && ready && !document.hidden) frame = requestAnimationFrame(tick);
   }
 
   function tick(time) {
@@ -121,7 +123,7 @@
 
   // Thumbnails come from the same particles and palette as the main preview.
   function updateShots() {
-    if (!ready) return;
+    if (!ready || !active) return;
     renderer.clearOffsets();
     const positions = [0.15, 0.45, 1];
     shots.forEach((shot, index) => {
@@ -165,7 +167,7 @@
       status('Choose a photo or raster image, such as a JPG, PNG or WebP.');
       return;
     }
-    selection = { file, original: file ? decodeBlob(file) : loadImage(window.PARTICLE_SAMPLE), cutout: null };
+    selection = { file, original: file ? window.PointformPhoto.file(file) : loadImage(window.PARTICLE_SAMPLE), cutout: null };
     return renderSelection(true);
   }
 
@@ -194,6 +196,7 @@
       const thumbnail = makeThumbnail(image);
       const count = renderer.setImage(image);
       displayedSelection = choice;
+      shownImage = image;
       sourceName = isSample ? 'Plaster study' : choice.file.name;
       $('source-thumb').src = thumbnail;
       $('source-name').textContent = sourceName;
@@ -206,7 +209,7 @@
       ready = true;
       progress = isSample || reduceMotion.matches ? 1 : 0;
       updateShots();
-      if (!isSample && openPresentation) enterPresentation(input);
+      if (!isSample && openPresentation && active) enterPresentation(input);
       setPlaying(!isSample && !reduceMotion.matches);
       status('');
     } catch (error) {
@@ -303,6 +306,18 @@
     scheduleFrame();
   });
   clarity.addEventListener('change', updateShots);
+  // Brightness is shared with every experience; the renderer picks it up on its next frame.
+  const brightness = $('brightness');
+  function showBrightness() {
+    const percent = Math.round(window.PointformBrightness.get() * 100);
+    brightness.value = percent;
+    $('brightness-value').textContent = percent + '%';
+    brightness.setAttribute('aria-valuetext', percent + ' percent');
+  }
+  showBrightness();
+  brightness.addEventListener('input', () => window.PointformBrightness.set(brightness.valueAsNumber / 100));
+  brightness.addEventListener('change', updateShots);
+  document.addEventListener('pointform:brightness', () => { showBrightness(); scheduleFrame(); });
   $('speed').addEventListener('click', (event) => {
     const button = event.target.closest('[data-speed]');
     if (!button) return;
@@ -347,11 +362,12 @@
   }
   function setPresentation(value) {
     releasePointer();
+    if (presenting && !value) preview.dispatchEvent(new Event('presentationexit'));
     presenting = value;
     syncBackgroundButton();
     preview.classList.toggle('expanded', value);
     document.body.classList.toggle('preview-open', value);
-    document.querySelectorAll('.masthead, .page-heading, .source, .settings, .sequence').forEach(el => { el.inert = value; });
+    document.querySelectorAll('.masthead, .page-heading, .source, .settings, .sequence, .experience-nav, #universe-exports').forEach(el => { el.inert = value; });
     expandButton.querySelector('span').textContent = value ? 'Exit' : 'Full screen';
     expandButton.querySelector('use').setAttribute('href', value ? '#i-close' : '#i-expand');
     expandButton.setAttribute('aria-label', value ? 'Exit full screen' : 'Full screen');
@@ -395,6 +411,39 @@
   });
   if ('ResizeObserver' in window) new ResizeObserver(draw).observe(stage);
   else window.addEventListener('resize', draw);
+
+  window.PointformClassic = {
+    get image() { return ready ? shownImage : null; },
+    get custom() { return !!displayedSelection?.file && ready; },
+    get name() { return sourceName; },
+    get original() { return displayedSelection?.original; },
+    setActive(value) {
+      active = value;
+      if (value) updateShots();
+      else { setPlaying(false); releasePointer(); cancelAnimationFrame(frame); frame = 0; }
+    },
+    play() { playFrom(progress >= 1 ? 0 : progress); },
+    settings() {
+      return { palette: renderer.palette, clarity: Number(clarity.value), speed,
+        personOnly: personOnly.checked, position: progress };
+    },
+    async restore(image, settings, name) {
+      personOnly.checked = settings.personOnly !== false;
+      selection = { file: image ? { name: name || 'Replay photo' } : null,
+        original: image ? Promise.resolve(image) : loadImage(window.PARTICLE_SAMPLE), cutout: null };
+      await renderSelection(false);
+      if (!ready) throw new Error('The replay photo could not be prepared.');
+      if (!active) return;
+      setPlaying(false);
+      const palette = Object.hasOwn(palettes, settings.palette) ? settings.palette : 'violet';
+      $('palette').querySelector('[data-palette="' + palette + '"]').click();
+      $('speed').querySelector('[data-speed="' + ([0.5,1,2].includes(settings.speed) ? settings.speed : 1) + '"]').click();
+      clarity.value = Number.isFinite(settings.clarity) ? Math.max(0, Math.min(100, settings.clarity)) : 100;
+      clarity.dispatchEvent(new Event('input'));
+      progress = Number.isFinite(settings.position) ? Math.max(0, Math.min(1, settings.position)) : 1;
+      updateShots();
+    }
+  };
 
   try {
     renderer = new window.ParticleRenderer(stage);

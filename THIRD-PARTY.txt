@@ -8,6 +8,14 @@ Google MediaPipe Selfie Segmenter, float16 model, version 1
 https://storage.googleapis.com/mediapipe-models/image_segmenter/selfie_segmenter/float16/1/selfie_segmenter.tflite
 More information: https://ai.google.dev/edge/mediapipe/solutions/vision/image_segmenter
 
+Google MediaPipe Hand Landmarker, float16 task bundle, version 1
+https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task
+SHA-256 of the uncompressed task: fbc2a30080c3c557093b5ddfc334698132eb341044ccee322ccf8bcf3607cde1
+More information: https://ai.google.dev/edge/mediapipe/solutions/vision/hand_landmarker
+
+MediaPipe hand-tracking test photograph, used only in the offline test suite
+https://storage.googleapis.com/mediapipe-assets/right_hands.jpg
+
 
                                  Apache License
                            Version 2.0, January 2004

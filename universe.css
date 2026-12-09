@@ -1,0 +1,64 @@
+.experience-nav { display:flex; gap:12px; align-items:center; margin:0 0 16px; font-size:.85rem; font-weight:650 }
+.experience-nav select, .quality-option select { border:1px solid #cac6d4; background:#fff; color:#342d43; border-radius:8px; padding:8px 28px 8px 9px; font:inherit; max-width:100%; min-height:40px }
+select:focus-visible, summary:focus-visible, a:focus-visible { outline:3px solid #8960d9; outline-offset:3px }
+.universe-layout { display:grid; grid-template-columns:minmax(0,1fr) minmax(255px,330px); gap:16px; align-items:start }
+.universe-player { min-width:0; overflow:hidden; background:#0c0c18; color:#f5f0ff; border:1px solid #333048; border-radius:14px; display:flex; flex-direction:column }
+.universe-player header { display:flex; align-items:center; justify-content:space-between; gap:8px; padding:9px 14px; min-height:50px; background:#1a1828 }
+#universe-view { position:relative; min-width:0; aspect-ratio:1.6; overflow:hidden; background:#090916 }
+#universe-stage { display:block; width:100%; height:100%; touch-action:none }
+.universe-player:fullscreen, .universe-player.immersive { width:100%; height:100%; border:0; border-radius:0; background:#070710 }
+.universe-player.immersive { position:fixed; inset:0; height:100dvh; z-index:30 }
+.universe-player:is(:fullscreen,.immersive) #universe-view { aspect-ratio:auto; flex:1; min-height:0 }
+.universe-transport, #export-controls { display:flex; flex-wrap:wrap; align-items:center; gap:8px }
+.universe-transport { padding:10px 14px; background:#181626 }
+.universe-transport input { flex:1; width:80px; accent-color:#c6adfc }
+.universe-transport output { font: .8rem var(--mono); color:#dad0e9 }
+.universe-transport button, #universe-camera button { min-height:40px; padding:7px 12px; border-radius:7px; border:1px solid #61586e; background:#30293c; color:#faf6ff }
+.universe-inspector { display:grid; gap:16px; min-width:0; border:1px solid #dad6e2; border-radius:14px; padding:18px; background:#fff; overflow-wrap:anywhere }
+.universe-inspector :is(input,button,select,textarea), #export-controls :is(input,button,select) { max-width:100%; font:inherit; accent-color:#7153ab }
+.universe-source, .quality-option { display:grid; gap:6px; font-size:.86rem }
+.universe-source span { font-weight:650 }
+.universe-source small { color:#5c5668 }
+#universe-controls { display:grid; gap:10px; min-width:0; font-size:.87rem }
+#universe-controls :is(label,fieldset) { min-width:0; max-width:100% }
+#universe-controls button, #export-controls button, #universe-controls select { min-height:38px; border:1px solid #cbc4d7; padding:6px 10px; border-radius:7px; color:#30273e; background:#f8f6fc }
+#universe-controls button[aria-pressed=true] { background:#eee7fa; border-color:#895cc3 }
+#universe-controls input[type=range] { max-width:100% }
+#universe-status { color:#554966; font-size:.88rem; margin-top:8px }
+#universe-exports { margin-top:18px; border:1px solid #d9d5e1; border-radius:10px; background:white; padding:10px 15px }
+#universe-exports summary { cursor:pointer; font-size:.9rem; font-weight:620; padding:4px }
+#export-controls { margin:10px 0; font-size:.86rem }
+#export-controls > * { max-width:100% }
+#universe-audio:not(:empty) { display:flex; gap:12px; align-items:center; flex-wrap:wrap; padding:8px 14px; background:#191725; color:#def1e4; font-size:.85rem }
+#universe-audio button { min-height:40px; color:#fff; background:#282636; border:1px solid #686274; border-radius:7px; padding:6px 12px }
+body[data-experience]:not([data-experience="classic"]) {
+  --accent:#ceb6ff;
+  color-scheme:dark;
+  color:#f5f1fb;
+  min-height:100vh;
+  background:radial-gradient(ellipse at 80% 16%,#2a203848,transparent 55%),#111018;
+}
+body[data-experience="birthday"], body[data-experience="souls"] { --accent:#f6c6c8 }
+body[data-experience="music"] { --accent:#99decf }
+body[data-experience]:not([data-experience="classic"]) :is(.masthead,.universe-inspector,#universe-exports) { color:#f2eef7; background:#201e2add; border-color:#413a4e }
+body[data-experience]:not([data-experience="classic"]) :is(.brand,.local-note,.guide-link,.page-heading p,#universe-photo-name,#universe-status,.gesture-help) { color:#cfc8d9 }
+body[data-experience]:not([data-experience="classic"]) :is(.cinema-field,.gesture-guide p) { color:#e9deee }
+body[data-experience]:not([data-experience="classic"]) :is(.experience-nav select,.quality-option select,#universe-controls button,#universe-controls input:not([type=range]):not([type=color]),#universe-controls select,#export-controls button,#export-controls select) {
+  color:#f6f1ff; background-color:#302c3c; border-color:#645970;
+}
+#universe-controls :is(button,select,input,textarea), #export-controls :is(button,input,select) { min-height:40px }
+#universe-controls :is(input[type=text],input[type=number],textarea) { padding:7px 9px; border:1px solid #796d83; border-radius:7px }
+#universe-controls button[aria-pressed=true] { outline:2px solid var(--accent,#8460aa); outline-offset:-2px }
+#universe-controls label, #export-controls label { overflow-wrap:anywhere }
+.universe-player { box-shadow:0 14px 40px #06041132 }
+.universe-player header { background:linear-gradient(110deg,#262135,#181623) }
+.universe-player header h2 { font-weight:580; letter-spacing:-.025em }
+.universe-source input::file-selector-button, #universe-controls input[type=file]::file-selector-button { padding:7px 9px; border:1px solid #82728f; color:#f1eafb; background:#40364c; border-radius:6px }
+@media(max-width:780px) {
+  .universe-layout { grid-template-columns:1fr }
+  #universe-view { aspect-ratio:1.18 }
+  .universe-inspector { padding:14px }
+  .experience-nav { flex-wrap:wrap }
+  .universe-transport { padding:7px 9px }
+  #universe-controls :is(button,select,input:not([type=color])), .universe-transport button, #universe-audio button, #export-controls button { min-height:44px }
+}

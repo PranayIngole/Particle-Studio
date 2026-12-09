@@ -4,10 +4,13 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#f7f7fa">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; worker-src blob:; style-src 'self' 'unsafe-inline'; img-src data: blob:; connect-src 'none'; object-src 'none'; form-action 'none'; base-uri 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; worker-src blob:; style-src 'self' 'unsafe-inline'; img-src data: blob:; media-src blob: data:; connect-src 'none'; object-src 'none'; form-action 'none'; base-uri 'none'">
   <title>Pointform · Particle Studio</title>
   <link rel="icon" href="data:,">
   <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="universe.css">
+  <link rel="stylesheet" href="gesture.css">
+  <link rel="stylesheet" href="cinema.css">
 </head>
 <body>
   <svg class="symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
@@ -40,6 +43,18 @@
       <div><h1>Particle Studio</h1><p>Turn a still image into a moving particle sculpture.</p></div>
       <button class="export" id="save-frame" type="button" disabled><svg class="icon"><use href="#i-download"/></svg>Save frame</button>
     </div>
+    <div class="experience-nav">
+      <label for="experience-mode">Experience</label>
+      <select id="experience-mode">
+        <option value="classic">Classic Particle Studio</option>
+        <option value="gesture">Gesture Playground</option>
+        <option value="memories">Magical Memories</option>
+        <option value="birthday">Birthday Surprise</option>
+        <option value="music">Music Universe</option>
+        <option value="souls">Two Souls, One Universe</option>
+        <option value="drawing">Air Drawing</option>
+      </select>
+    </div>
     <div class="studio">
       <section class="preview panel" id="preview-panel" aria-labelledby="preview-heading">
         <div class="preview-header">
@@ -52,12 +67,19 @@
           <i class="register tl"></i><i class="register tr"></i><i class="register bl"></i><i class="register br"></i>
           <span class="stage-readout" id="particle-count"></span>
           <p id="cutout-feedback" hidden></p>
+          <canvas id="hand-preview" aria-label="Mirrored webcam preview with hand landmarks" hidden></canvas>
         </div>
         <div class="transport">
           <button type="button" class="play-button" id="play" title="Play animation" aria-label="Play animation" disabled><svg class="icon"><use href="#i-play"/></svg></button>
           <button type="button" class="icon-button replay" id="replay" title="Replay from start" aria-label="Replay from start" disabled><svg class="icon"><use href="#i-replay"/></svg></button>
           <input type="range" id="timeline" min="0" max="1000" value="1000" aria-label="Animation position" disabled>
           <span class="timecode"><span id="elapsed">0:10</span><span class="time-split"> / 0:10</span></span>
+        </div>
+        <div class="hand-controls" aria-label="Hand tracking" role="group">
+          <button type="button" class="view-button" id="magic-control">Enable Magic Control</button>
+          <span id="camera-active" hidden>Camera active</span>
+          <label id="hand-preview-option" hidden><input type="checkbox" id="show-hand-preview"> Webcam preview</label>
+          <span id="hand-status" role="status"></span>
         </div>
       </section>
       <section class="source panel inspector" aria-labelledby="source-heading">
@@ -90,6 +112,11 @@
           <input type="range" id="clarity" min="0" max="100" value="100" aria-valuetext="100 percent" aria-describedby="clarity-hint">
           <small id="clarity-hint">Slide right for finer photo detail.</small>
         </div>
+        <div class="clarity-control">
+          <label class="setting-row" for="brightness">Particle brightness <span id="brightness-value">85%</span></label>
+          <input type="range" id="brightness" min="40" max="100" step="5" value="85" aria-valuetext="85 percent" aria-describedby="brightness-hint">
+          <small id="brightness-hint">Slide left for darker particles. Applies to every experience.</small>
+        </div>
       </section>
     </div>
     <section class="sequence" aria-labelledby="sequence-heading">
@@ -100,6 +127,30 @@
         <button type="button" class="shot" data-phase="2" title="Jump to resolve"><canvas aria-hidden="true" width="124" height="90"></canvas><span><strong>Resolve</strong><small>0:06 – 0:10</small></span><span class="shot-play"><svg class="icon"><use href="#i-play"/></svg></span></button>
       </div>
     </section>
+    <section id="universe" hidden aria-labelledby="universe-title">
+      <div class="universe-layout">
+        <section class="universe-player" id="universe-player" aria-labelledby="universe-title">
+          <header><h2 id="universe-title"></h2><button id="universe-fullscreen" type="button" class="view-button">Full screen</button></header>
+          <div id="universe-view"><canvas id="universe-stage" aria-label="Experience animation"></canvas></div>
+          <div id="universe-camera"></div>
+          <div id="universe-audio"></div>
+          <div class="universe-transport">
+            <button id="universe-play" type="button">Play</button>
+            <button id="universe-replay" type="button">Replay</button>
+            <input id="universe-seek" type="range" aria-label="Experience position" min="0" max="1000" value="0">
+            <output id="universe-clock" aria-label="Elapsed time">0:00</output>
+          </div>
+        </section>
+        <aside class="universe-inspector" aria-label="Experience settings">
+          <label class="universe-source" id="universe-photo-label"><span>Source photo</span><input type="file" id="universe-photo" accept="image/png,image/jpeg,image/webp,image/avif,image/gif,image/bmp"><small id="universe-photo-name"></small></label>
+          <div id="universe-controls"></div>
+          <label class="quality-option">Render quality <select id="universe-quality"><option value="auto">Adaptive</option><option value="low">Low</option><option value="high">High</option></select></label>
+          <label class="quality-option"><span class="setting-row">Particle brightness <span id="universe-brightness-value">85%</span></span><input type="range" id="universe-brightness" min="40" max="100" step="5" value="85" aria-valuetext="85 percent"></label>
+        </aside>
+      </div>
+      <p id="universe-status" role="status"></p>
+    </section>
+    <details id="universe-exports"><summary>Export and replay</summary><div id="export-controls"></div></details>
     <noscript><p>Enable JavaScript in your browser to create the animation.</p></noscript>
   </main>
   <dialog id="guide" aria-labelledby="guide-title">
@@ -107,10 +158,22 @@
     <p><b>Choose an image</b> from your device. Your photo forms in the center of a black screen with fireworks around it. Select <b>Exit</b> to return to the studio controls.</p>
     <p><b>Explore the motion.</b> Drag the timeline to any frame, or tap a stage in the motion sequence to play from there. Try a different particle color or playback speed.</p>
     <p><b>Save a frame</b> to download the current artwork as a PNG. Your source image stays in this browser session.</p>
+    <p><b>Switch experiences</b> from the Experience menu. Gesture Playground includes three practice exercises. Camera and microphone controls are optional.</p>
+    <p><b>Export and replay</b> saves a picture, a supported video format or a local replay file. Reopen a replay to restore its artwork and settings.</p>
   </dialog>
   <script src="particles.js"></script>
   <script src="sample.js"></script>
+  <script src="vision-runtime.js"></script>
   <script src="person-only.js"></script>
+  <script src="hand-tracking.js"></script>
+  <script src="local-photo.js"></script>
   <script src="app.js"></script>
+  <script src="gesture-core.js"></script>
+  <script src="gesture-modes.js"></script>
+  <script src="sound.js"></script>
+  <script src="sound-music.js"></script>
+  <script src="cinema.js"></script>
+  <script src="export.js"></script>
+  <script src="universe.js"></script>
 </body>
 </html>

@@ -146,6 +146,13 @@ body.preview-open { overflow: hidden }
 .expanded .preview-tools { gap: 6px }
 .expanded .view-button { min-height: 42px; background: #17151de8 }
 .expanded .transport { display: none }
+.hand-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; padding: 8px 14px; background: #1b1a22; color: #ddd5e6; font-size: .8rem }
+.hand-controls label { display: inline-flex; align-items: center; gap: 4px }
+#camera-active { color: #b3edbf; font-weight: 600 }
+#camera-active::before { content: '●'; margin-right: 5px }
+#hand-preview { position: absolute; left: 10px; bottom: 10px; width: min(32%, 200px); max-height: 40%; object-fit: contain; transform: scaleX(-1); border-radius: 6px; pointer-events: none }
+.expanded .hand-controls { position: absolute; bottom: max(8px, env(safe-area-inset-bottom)); left: max(8px, env(safe-area-inset-left)); max-width: calc(100% - 16px); z-index: 2; border-radius: 8px; background: #09090cdb }
+.expanded:has(#camera-active:not([hidden])) #hand-preview { bottom: max(22%, 78px) }
 .expanded .viewport { background: #000 }
 .expanded #stage { inset: 18%; width: 64%; height: 64% }
 .fireworks { display: none; position: absolute; inset: 0; overflow: hidden; pointer-events: none }

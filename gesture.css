@@ -1,0 +1,14 @@
+.gesture-ui { display:grid; gap:13px; min-width:0 }
+.gesture-ui fieldset { margin:0; padding:0; border:0 }
+.gesture-ui legend { padding:0 0 7px; font-weight:650 }
+.gesture-actions { display:flex; flex-wrap:wrap; align-items:center; gap:6px }
+.gesture-ui :is(p,label) { line-height:1.5 }
+.gesture-help { color:#5f5869 }
+.gesture-guide { border-top:1px solid #ded9e6; padding-top:12px }
+.gesture-guide p { margin-top:8px; color:#53465e }
+.gesture-ink-tools { display:flex; flex-wrap:wrap; gap:10px; align-items:center }
+.gesture-ink-tools label { display:grid; gap:5px }
+.gesture-ink-tools input[type=color] { width:56px; height:38px }
+.gesture-ui button:disabled { cursor:default }
+#universe-controls .gesture-ui button { min-height:42px }
+.gesture-pen-cursor { position:absolute; width:16px; height:16px; transform:translate(-50%,-50%); border:2px solid #fff; border-radius:50%; box-shadow:0 0 0 2px #583497; pointer-events:none }

@@ -18,8 +18,15 @@ const assets = new Map([
   ['/sample.js', ['sample.js', 'text/javascript']],
   ['/particles.js', ['particles.js', 'text/javascript']],
   ['/person-only.js', ['person-only.js', 'text/javascript']],
+  ['/vision-runtime.js', ['vision-runtime.js', 'text/javascript']],
+  ['/hand-tracking.js', ['hand-tracking.js', 'text/javascript']],
+  ['/hand-model-v1.js', ['hand-model-v1.js', 'text/javascript']],
   ['/selfie-assets-v1.js', ['selfie-assets-v1.js', 'text/javascript']],
 ]);
+for (const filename of ['local-photo.js','gesture-core.js','gesture-modes.js','sound.js','sound-music.js',
+  'cinema.js','export.js','universe.js','universe.css','cinema.css','gesture.css']) {
+  assets.set('/' + filename, [filename, filename.endsWith('.css') ? 'text/css' : 'text/javascript']);
+}
 
 const server = http.createServer((req, res) => {
   if (req.method !== 'GET' && req.method !== 'HEAD') {
@@ -39,7 +46,7 @@ const server = http.createServer((req, res) => {
     res.writeHead(200, {
       'Content-Type': asset[1] + '; charset=utf-8',
       'X-Content-Type-Options': 'nosniff',
-      'Cache-Control': asset[0] === 'selfie-assets-v1.js' ? 'private, max-age=31536000, immutable' : 'no-cache',
+      'Cache-Control': ['selfie-assets-v1.js', 'hand-model-v1.js'].includes(asset[0]) ? 'private, max-age=31536000, immutable' : 'no-cache',
     });
     res.end(req.method === 'HEAD' ? undefined : contents);
   });

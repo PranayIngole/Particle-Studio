@@ -1,23 +1,7 @@
 (() => {
   'use strict';
-  let assetsLoading;
   let worker;
   let activeJob;
-
-  // Classic scripts also work when the project is opened directly from disk.
-  function loadAssets() {
-    if (window.PointformSelfieAssets) return Promise.resolve(window.PointformSelfieAssets);
-    if (!assetsLoading) {
-      assetsLoading = new Promise((resolve, reject) => {
-        const script = document.createElement('script');
-        script.src = 'selfie-assets-v1.js';
-        script.onload = () => resolve(window.PointformSelfieAssets);
-        script.onerror = () => reject(new Error('Could not load the bundled Person Only model. Reopen the complete project or standalone app.'));
-        document.head.append(script);
-      }).catch(error => { assetsLoading = null; throw error; });
-    }
-    return assetsLoading;
-  }
 
   // This function runs entirely inside a dedicated worker. Its input is a
   // small copy of the image. Only the resulting foreground mask comes back.
@@ -77,7 +61,7 @@
   }
 
   async function detect(image, signal) {
-    const assets = await loadAssets();
+    const assets = await window.PointformVision.assets();
     if (signal.aborted) throw new DOMException('Selection changed.', 'AbortError');
     if (!window.Worker || !window.OffscreenCanvas || !window.DecompressionStream) {
       throw new Error('Person Only needs a browser with WebAssembly and OffscreenCanvas. Try a current browser or turn Person Only off.');
@@ -91,9 +75,7 @@
     const pixels = ctx.getImageData(0, 0, canvas.width, canvas.height).data.buffer;
     const first = !worker;
     if (first) {
-      const code = new Blob([assets.runtime, '\n(', workerMain.toString(), ')();'], { type: 'text/javascript' });
-      const url = URL.createObjectURL(code);
-      try { worker = new Worker(url); } finally { URL.revokeObjectURL(url); }
+      worker = window.PointformVision.worker(assets.runtime, workerMain);
     }
     return new Promise((resolve, reject) => {
       activeJob = { reject };
